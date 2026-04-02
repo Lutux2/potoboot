@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Photo Booth Pro MAX</title>
+<style>
+body{font-family:Arial;text-align:center;background:#0f172a;color:white}
+h1{margin:10px}
+video,canvas{border-radius:15px;margin-top:10px;max-width:90%}
+.controls,.extras{margin-top:15px}
+select,button,input{padding:10px;margin:5px;border-radius:8px;border:none}
+button{cursor:pointer}
+button:hover{opacity:0.8}
+.backgrounds img{width:80px;margin:5px;cursor:pointer;border-radius:10px}
+.backgrounds img:hover{outline:3px solid yellow}
+.filters button{background:#1e293b;color:white}
+#preview{margin-top:10px}
+</style>
+</head>
+<body>
+
+<h1>📸 Photo Booth Pro MAX</h1>
+
+<video id="video" autoplay playsinline></video>
+<canvas id="canvas"></canvas>
+<img id="preview" style="display:none;max-width:90%;border-radius:15px">
+
+<div class="controls">
+<select id="cameraSelect"></select>
+<select id="resolution">
+<option value="hd">HD</option>
+<option value="fullhd" selected>Full HD</option>
+</select>
+<button onclick="startCamera()">Start</button>
+<button onclick="switchCamera()">Switch</button>
+</div>
+
+<div class="extras">
+<button onclick="startCountdown()">⏱️ Timer</button>
+<button onclick="takePhoto()">📸 Foto</button>
+<button onclick="downloadPhoto()">💾 Download</button>
+<button onclick="deletePhoto()">🗑️ Hapus Foto</button>
+<button onclick="mirrorToggle()">🔁 Mirror</button>
+</div>
+
+<h3>🎨 Filter</h3>
+<div class="filters">
+<button onclick="setFilter('none')">Normal</button>
+<button onclick="setFilter('grayscale(1)')">B&W</button>
+<button onclick="setFilter('sepia(1)')">Vintage</button>
+<button onclick="setFilter('contrast(2)')">Contrast</button>
+</div>
+
+<h3>🖼️ Background</h3>
+<input type="file" onchange="uploadBG(event)">
+<div class="backgrounds">
+<img src="https://picsum.photos/id/1015/300/200" onclick="setBackground(this.src)">
+<img src="https://picsum.photos/id/1016/300/200" onclick="setBackground(this.src)">
+<img src="https://picsum.photos/id/1018/300/200" onclick="setBackground(this.src)">
+</div>
+
+<script>
+let video=document.getElementById('video');
+let canvas=document.getElementById('canvas');
+let ctx=canvas.getContext('2d');
+let preview=document.getElementById('preview');
+let currentStream,devices=[],currentDeviceIndex=0;
+let selectedBackground=null,currentFilter='none',mirror=false,lastPhoto=null;
+
+async function getCameras(){
+ devices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+ let select=document.getElementById('cameraSelect');
+ select.innerHTML='';
+ devices.forEach((d,i)=>{
+  let opt=document.createElement('option');
+  opt.value=i; opt.text=d.label||`Kamera ${i+1}`;
+  select.appendChild(opt);
+ });
+}
+
+async function startCamera(){
+ if(currentStream) currentStream.getTracks().forEach(t=>t.stop());
+ let res=document.getElementById('resolution').value;
+ let size=res==='hd'?{width:1280,height:720}:{width:1920,height:1080};
+ let deviceId=devices[document.getElementById('cameraSelect').value]?.deviceId;
+ let stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:deviceId?{exact:deviceId}:undefined,...size}});
+ currentStream=stream; video.srcObject=stream;
+}
+
+function switchCamera(){
+ if(devices.length>1){
+  currentDeviceIndex=(currentDeviceIndex+1)%devices.length;
+  document.getElementById('cameraSelect').value=currentDeviceIndex;
+  startCamera();
+ }
+}
+
+function setFilter(f){currentFilter=f;video.style.filter=f}
+function mirrorToggle(){mirror=!mirror;video.style.transform=mirror?'scaleX(-1)':'scaleX(1)'}
+
+function setBackground(src){
+  selectedBackground = new Image();
+  selectedBackground.crossOrigin = "anonymous";
+  selectedBackground.onload = () => {
+    console.log("Background loaded");
+  };
+  selectedBackground.src = src;
+}
+
+function uploadBG(e){
+ let file=e.target.files[0];
+ let reader=new FileReader();
+ reader.onload=()=>setBackground(reader.result);
+ reader.readAsDataURL(file);
+}
+
+function drawFrame(){
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // gambar background dulu (full canvas)
+  if(selectedBackground && selectedBackground.complete){
+    ctx.drawImage(selectedBackground, 0, 0, canvas.width, canvas.height);
+  }
+
+  // atur ukuran video (biar keliatan seperti photobooth, bukan nutup semua)
+  let vidWidth = canvas.width * 0.6;
+  let vidHeight = canvas.height * 0.6;
+  let x = (canvas.width - vidWidth) / 2;
+  let y = (canvas.height - vidHeight) / 2;
+
+  ctx.filter = currentFilter;
+
+  if(mirror){
+    ctx.save();
+    ctx.translate(x + vidWidth, y);
+    ctx.scale(-1,1);
+    ctx.drawImage(video, 0, 0, vidWidth, vidHeight);
+    ctx.restore();
+  } else {
+    ctx.drawImage(video, x, y, vidWidth, vidHeight);
+  }
+
+  ctx.filter = 'none';
+}
+
+ ctx.filter=currentFilter;
+ if(mirror){ctx.translate(canvas.width,0);ctx.scale(-1,1)}
+ ctx.drawImage(video,0,0,canvas.width,canvas.height);
+ ctx.setTransform(1,0,0,1,0,0);
+}
+
+function takePhoto(){
+ drawFrame();
+ lastPhoto=canvas.toDataURL('image/png');
+ preview.src=lastPhoto;
+ preview.style.display='block';
+}
+
+function startCountdown(){
+ let i=3;
+ let interval=setInterval(()=>{
+  document.title=`Foto dalam ${i}`;
+  i--;
+  if(i<0){clearInterval(interval);document.title='📸 Photo Booth Pro MAX';takePhoto();}
+ },1000);
+}
+
+function downloadPhoto(){
+ if(!lastPhoto){alert('Ambil foto dulu!');return}
+ let link=document.createElement('a');
+ link.download='photobooth.png';
+ link.href=lastPhoto;
+ link.click();
+}
+
+function deletePhoto(){
+ lastPhoto=null;
+ preview.style.display='none';
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+}
+
+getCameras();
+</script>
+
+</body>
+</html>
