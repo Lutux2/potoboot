@@ -1,188 +1,337 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="id">
-<head>
-<meta charset="UTF-8">
-<title>Photo Booth Pro MAX</title>
-<style>
-body{font-family:Arial;text-align:center;background:#0f172a;color:white}
-h1{margin:10px}
-video,canvas{border-radius:15px;margin-top:10px;max-width:90%}
-.controls,.extras{margin-top:15px}
-select,button,input{padding:10px;margin:5px;border-radius:8px;border:none}
-button{cursor:pointer}
-button:hover{opacity:0.8}
-.backgrounds img{width:80px;margin:5px;cursor:pointer;border-radius:10px}
-.backgrounds img:hover{outline:3px solid yellow}
-.filters button{background:#1e293b;color:white}
-#preview{margin-top:10px}
-</style>
-</head>
-<body>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Photo Booth Pro MAX UI</title>
+    <style>
+      body {
+        font-family: "Segoe UI", sans-serif;
+        background: linear-gradient(135deg, #0f172a, #1e293b);
+        color: white;
+        margin: 0;
+      }
 
-<h1>📸 Photo Booth Pro MAX</h1>
+      h1 {
+        text-align: center;
+        padding: 15px;
+      }
 
-<video id="video" autoplay playsinline></video>
-<canvas id="canvas"></canvas>
-<img id="preview" style="display:none;max-width:90%;border-radius:15px">
+      .container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
 
-<div class="controls">
-<select id="cameraSelect"></select>
-<select id="resolution">
-<option value="hd">HD</option>
-<option value="fullhd" selected>Full HD</option>
-</select>
-<button onclick="startCamera()">Start</button>
-<button onclick="switchCamera()">Switch</button>
-</div>
+      .camera-box {
+        background: #020617;
+        padding: 15px;
+        border-radius: 20px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      }
 
-<div class="extras">
-<button onclick="startCountdown()">⏱️ Timer</button>
-<button onclick="takePhoto()">📸 Foto</button>
-<button onclick="downloadPhoto()">💾 Download</button>
-<button onclick="deletePhoto()">🗑️ Hapus Foto</button>
-<button onclick="mirrorToggle()">🔁 Mirror</button>
-</div>
+      video {
+        width: 400px;
+        border-radius: 15px;
+      }
 
-<h3>🎨 Filter</h3>
-<div class="filters">
-<button onclick="setFilter('none')">Normal</button>
-<button onclick="setFilter('grayscale(1)')">B&W</button>
-<button onclick="setFilter('sepia(1)')">Vintage</button>
-<button onclick="setFilter('contrast(2)')">Contrast</button>
-</div>
+      canvas {
+        display: none;
+      }
 
-<h3>🖼️ Background</h3>
-<input type="file" onchange="uploadBG(event)">
-<div class="backgrounds">
-<img src="https://picsum.photos/id/1015/300/200" onclick="setBackground(this.src)">
-<img src="https://picsum.photos/id/1016/300/200" onclick="setBackground(this.src)">
-<img src="https://picsum.photos/id/1018/300/200" onclick="setBackground(this.src)">
-</div>
+      #preview {
+        margin-top: 10px;
+        width: 400px;
+        border-radius: 15px;
+      }
 
-<script>
-let video=document.getElementById('video');
-let canvas=document.getElementById('canvas');
-let ctx=canvas.getContext('2d');
-let preview=document.getElementById('preview');
-let currentStream,devices=[],currentDeviceIndex=0;
-let selectedBackground=null,currentFilter='none',mirror=false,lastPhoto=null;
+      .panel {
+        background: #020617;
+        margin-top: 15px;
+        padding: 15px;
+        border-radius: 15px;
+        width: 420px;
+        box-shadow: 0 5px 20px rgba(0, 0, 0, 0.4);
+      }
 
-async function getCameras(){
- devices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
- let select=document.getElementById('cameraSelect');
- select.innerHTML='';
- devices.forEach((d,i)=>{
-  let opt=document.createElement('option');
-  opt.value=i; opt.text=d.label||`Kamera ${i+1}`;
-  select.appendChild(opt);
- });
-}
+      button,
+      select,
+      input {
+        padding: 8px;
+        margin: 5px;
+        border-radius: 8px;
+        border: none;
+      }
 
-async function startCamera(){
- if(currentStream) currentStream.getTracks().forEach(t=>t.stop());
- let res=document.getElementById('resolution').value;
- let size=res==='hd'?{width:1280,height:720}:{width:1920,height:1080};
- let deviceId=devices[document.getElementById('cameraSelect').value]?.deviceId;
- let stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:deviceId?{exact:deviceId}:undefined,...size}});
- currentStream=stream; video.srcObject=stream;
-}
+      button {
+        background: #2563eb;
+        color: white;
+      }
 
-function switchCamera(){
- if(devices.length>1){
-  currentDeviceIndex=(currentDeviceIndex+1)%devices.length;
-  document.getElementById('cameraSelect').value=currentDeviceIndex;
-  startCamera();
- }
-}
+      button:hover {
+        background: #1d4ed8;
+      }
 
-function setFilter(f){currentFilter=f;video.style.filter=f}
-function mirrorToggle(){mirror=!mirror;video.style.transform=mirror?'scaleX(-1)':'scaleX(1)'}
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
 
-function setBackground(src){
-  selectedBackground = new Image();
-  selectedBackground.crossOrigin = "anonymous";
-  selectedBackground.onload = () => {
-    console.log("Background loaded");
-  };
-  selectedBackground.src = src;
-}
+      .backgrounds img {
+        width: 70px;
+        margin: 5px;
+        border-radius: 10px;
+        cursor: pointer;
+      }
 
-function uploadBG(e){
- let file=e.target.files[0];
- let reader=new FileReader();
- reader.onload=()=>setBackground(reader.result);
- reader.readAsDataURL(file);
-}
+      .backgrounds img:hover {
+        outline: 2px solid yellow;
+      }
 
-function drawFrame(){
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
-  ctx.clearRect(0,0,canvas.width,canvas.height);
+      .filters button {
+        background: #334155;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>📸 Photo Booth Pro MAX</h1>
 
-  // gambar background dulu (full canvas)
-  if(selectedBackground && selectedBackground.complete){
-    ctx.drawImage(selectedBackground, 0, 0, canvas.width, canvas.height);
-  }
+    <div class="container">
+      <div class="camera-box">
+        <video id="video" autoplay playsinline muted></video>
+        <img id="preview" style="display: none" />
+      </div>
 
-  // atur ukuran video (biar keliatan seperti photobooth, bukan nutup semua)
-  let vidWidth = canvas.width * 0.6;
-  let vidHeight = canvas.height * 0.6;
-  let x = (canvas.width - vidWidth) / 2;
-  let y = (canvas.height - vidHeight) / 2;
+      <div class="panel">
+        <div class="row">
+          <select id="cameraSelect"></select>
+          <select id="resolution">
+            <option value="hd">HD</option>
+            <option value="fullhd" selected>Full HD</option>
+          </select>
+        </div>
 
-  ctx.filter = currentFilter;
+        <div class="row">
+          <button type="button" onclick="startCamera()">Start</button>
+          <button type="button" onclick="switchCamera()">Switch</button>
+          <button type="button" onclick="mirrorToggle()">Mirror</button>
+        </div>
 
-  if(mirror){
-    ctx.save();
-    ctx.translate(x + vidWidth, y);
-    ctx.scale(-1,1);
-    ctx.drawImage(video, 0, 0, vidWidth, vidHeight);
-    ctx.restore();
-  } else {
-    ctx.drawImage(video, x, y, vidWidth, vidHeight);
-  }
+        <div class="row">
+          <button type="button" onclick="startCountdown()">Timer</button>
+          <button type="button" onclick="takePhoto()">Foto</button>
+          <button type="button" onclick="downloadPhoto()">Download</button>
+          <button type="button" onclick="deletePhoto()">Hapus</button>
+        </div>
+      </div>
 
-  ctx.filter = 'none';
-}
+      <div class="panel">
+        <h3>🎨 Filter</h3>
+        <div class="row filters">
+          <button type="button" onclick="setFilter('none')">Normal</button>
+          <button type="button" onclick="setFilter('grayscale(1)')">B&W</button>
+          <button type="button" onclick="setFilter('sepia(1)')">Vintage</button>
+          <button type="button" onclick="setFilter('contrast(2)')">
+            Contrast
+          </button>
+        </div>
+      </div>
 
- ctx.filter=currentFilter;
- if(mirror){ctx.translate(canvas.width,0);ctx.scale(-1,1)}
- ctx.drawImage(video,0,0,canvas.width,canvas.height);
- ctx.setTransform(1,0,0,1,0,0);
-}
+      <div class="panel">
+        <h3>🖼️ Background</h3>
+        <input type="file" onchange="uploadBG(event)" />
+        <div class="backgrounds row">
+          <img
+            src="https://picsum.photos/id/1015/300/200"
+            onclick="setBackground(this.src)"
+          />
+          <img
+            src="https://picsum.photos/id/1016/300/200"
+            onclick="setBackground(this.src)"
+          />
+          <img
+            src="https://picsum.photos/id/1018/300/200"
+            onclick="setBackground(this.src)"
+          />
+        </div>
+      </div>
+    </div>
 
-function takePhoto(){
- drawFrame();
- lastPhoto=canvas.toDataURL('image/png');
- preview.src=lastPhoto;
- preview.style.display='block';
-}
+    <canvas id="canvas"></canvas>
 
-function startCountdown(){
- let i=3;
- let interval=setInterval(()=>{
-  document.title=`Foto dalam ${i}`;
-  i--;
-  if(i<0){clearInterval(interval);document.title='📸 Photo Booth Pro MAX';takePhoto();}
- },1000);
-}
+    <script>
+      let video = document.getElementById("video");
+      let canvas = document.getElementById("canvas");
+      let ctx = canvas.getContext("2d");
+      let preview = document.getElementById("preview");
+      let currentStream,
+        devices = [],
+        currentDeviceIndex = 0;
+      let selectedBackground = null,
+        currentFilter = "none",
+        mirror = false,
+        lastPhoto = null;
 
-function downloadPhoto(){
- if(!lastPhoto){alert('Ambil foto dulu!');return}
- let link=document.createElement('a');
- link.download='photobooth.png';
- link.href=lastPhoto;
- link.click();
-}
+      // Ambil daftar kamera
+      async function getCameras() {
+        devices = (await navigator.mediaDevices.enumerateDevices()).filter(
+          (d) => d.kind === "videoinput",
+        );
+        let select = document.getElementById("cameraSelect");
+        select.innerHTML = "";
+        devices.forEach((d, i) => {
+          let opt = document.createElement("option");
+          opt.value = i;
+          opt.text = d.label || `Kamera ${i + 1}`;
+          select.appendChild(opt);
+        });
+      }
 
-function deletePhoto(){
- lastPhoto=null;
- preview.style.display='none';
- ctx.clearRect(0,0,canvas.width,canvas.height);
-}
+      // Mulai kamera
+      async function startCamera() {
+        try {
+          if (currentStream) currentStream.getTracks().forEach((t) => t.stop());
 
-getCameras();
-</script>
+          let res = document.getElementById("resolution").value;
+          let size =
+            res === "hd"
+              ? { width: 1280, height: 720 }
+              : { width: 1920, height: 1080 };
 
-</body>
+          let constraints = {
+            video: {
+              ...size,
+              deviceId: { exact: devices[currentDeviceIndex]?.deviceId },
+            },
+          };
+
+          currentStream =
+            await navigator.mediaDevices.getUserMedia(constraints);
+          video.srcObject = currentStream;
+          await video.play();
+        } catch (err) {
+          console.error("Error membuka kamera:", err);
+          alert("Gagal membuka kamera: " + err.message);
+        }
+      }
+
+      // Switch kamera
+      function switchCamera() {
+        if (devices.length > 1) {
+          currentDeviceIndex = (currentDeviceIndex + 1) % devices.length;
+          document.getElementById("cameraSelect").value = currentDeviceIndex;
+          startCamera();
+        }
+      }
+
+      // Filter & mirror
+      function setFilter(f) {
+        currentFilter = f;
+        video.style.filter = f;
+      }
+      function mirrorToggle() {
+        mirror = !mirror;
+        video.style.transform = mirror ? "scaleX(-1)" : "scaleX(1)";
+      }
+
+      // Background
+      function setBackground(src) {
+        selectedBackground = new Image();
+        selectedBackground.crossOrigin = "anonymous";
+        selectedBackground.src = src;
+      }
+
+      function uploadBG(e) {
+        let file = e.target.files[0];
+        let reader = new FileReader();
+        reader.onload = () => setBackground(reader.result);
+        reader.readAsDataURL(file);
+      }
+
+      // Gambar frame ke canvas
+      function drawFrame() {
+        if (!video.videoWidth) return;
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (selectedBackground && selectedBackground.complete) {
+          ctx.drawImage(selectedBackground, 0, 0, canvas.width, canvas.height);
+        }
+
+        let w = canvas.width * 0.6;
+        let h = canvas.height * 0.6;
+        let x = (canvas.width - w) / 2;
+        let y = (canvas.height - h) / 2;
+
+        ctx.filter = currentFilter;
+
+        if (mirror) {
+          ctx.save();
+          ctx.translate(x + w, y);
+          ctx.scale(-1, 1);
+          ctx.drawImage(video, 0, 0, w, h);
+          ctx.restore();
+        } else {
+          ctx.drawImage(video, x, y, w, h);
+        }
+
+        ctx.filter = "none";
+      }
+
+      // Ambil foto
+      function takePhoto() {
+        drawFrame();
+        lastPhoto = canvas.toDataURL("image/png");
+        preview.src = lastPhoto;
+        preview.style.display = "block";
+      }
+
+      // Countdown timer
+      function startCountdown() {
+        let i = 3;
+        let interval = setInterval(() => {
+          document.title = `${i}`;
+          i--;
+          if (i < 0) {
+            clearInterval(interval);
+            document.title = "📸 Photo Booth";
+            takePhoto();
+          }
+        }, 1000);
+      }
+
+      // Download & delete
+      function downloadPhoto() {
+        if (!lastPhoto) {
+          alert("Ambil foto dulu!");
+          return;
+        }
+        let link = document.createElement("a");
+        link.download = "photo.png";
+        link.href = lastPhoto;
+        link.click();
+      }
+
+      function deletePhoto() {
+        lastPhoto = null;
+        preview.style.display = "none";
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+
+      // Loop frame real-time
+      function loopFrame() {
+        drawFrame();
+        requestAnimationFrame(loopFrame);
+      }
+
+      // Init
+      getCameras().then(() => {
+        setTimeout(() => {
+          startCamera();
+          loopFrame();
+        }, 500);
+      });
+    </script>
+  </body>
 </html>
